@@ -36,6 +36,7 @@ static napi_value fdn_bytes_to_value (napi_env env, GBytes * bytes);
 static gboolean fdn_vardict_from_value (napi_env env, napi_value value, GHashTable ** vardict);
 static napi_value fdn_vardict_to_value (napi_env env, GHashTable * vardict);
 static gboolean fdn_variant_from_value (napi_env env, napi_value value, GVariant ** variant);
+static gboolean fdn_double_is_safe_integer (gdouble d);
 static napi_value fdn_variant_to_value (napi_env env, GVariant * variant);
 static gboolean fdn_gvalue_from_value (napi_env env, GType type, napi_value js_value, GValue * value);
 static napi_value fdn_gvalue_to_value (napi_env env, GValue * value);

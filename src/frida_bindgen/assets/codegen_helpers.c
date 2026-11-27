@@ -622,12 +622,16 @@ fdn_variant_from_value (napi_env env,
     }
     case napi_number:
     {
-      gint64 i;
+      gdouble d;
 
-      if (!fdn_int64_from_value (env, value, &i))
+      if (!fdn_double_from_value (env, value, &d))
         return FALSE;
 
-      *variant = g_variant_ref_sink (g_variant_new_int64 (i));
+      if (fdn_double_is_safe_integer (d))
+        *variant = g_variant_ref_sink (g_variant_new_int64 ((gint64) d));
+      else
+        *variant = g_variant_ref_sink (g_variant_new_double (d));
+
       return TRUE;
     }
     case napi_string:
@@ -801,6 +805,13 @@ fdn_variant_from_value (napi_env env,
 
   napi_throw_type_error (env, NULL, "expected value serializable to GVariant");
   return FALSE;
+}
+
+static gboolean
+fdn_double_is_safe_integer (gdouble d)
+{
+  const gdouble max_safe_integer = (gdouble) ((G_GINT64_CONSTANT (1) << 53) - 1);
+  return d >= -max_safe_integer && d <= max_safe_integer && d == (gdouble) (gint64) d;
 }
 
 static napi_value
