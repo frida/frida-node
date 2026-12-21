@@ -61,11 +61,11 @@ class ScriptServices implements RpcController {
             };
 
             function onScriptDestroyed(): void {
-                complete(new Error("Script is destroyed"));
+                complete(makeError("invalid-operation", "Script is destroyed"));
             }
 
             function onOperationCancelled(): void {
-                complete(new Error("Operation was cancelled"));
+                complete(makeError("cancelled", "Operation was cancelled"));
             }
 
             this.#pendingRequests.set(id, complete);

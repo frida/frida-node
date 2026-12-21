@@ -1191,6 +1191,8 @@ fdn_error_from_value (napi_env env,
   napi_value js_message;
   gchar * raw_message;
   GString * message;
+  GQuark domain;
+  gint code;
 
   if (napi_get_named_property (env, value, "message", &js_message) != napi_ok)
     return FALSE;
@@ -1198,11 +1200,13 @@ fdn_error_from_value (napi_env env,
   if (!fdn_utf8_from_value (env, js_message, &raw_message))
     return FALSE;
 
+  fdn_error_code_from_value (env, value, &domain, &code);
+
   message = g_string_new ("");
   g_string_append_unichar (message, g_unichar_toupper (g_utf8_get_char (raw_message)));
   g_string_append (message, g_utf8_offset_to_pointer (raw_message, 1));
 
-  *error = g_error_new_literal (FRIDA_ERROR, FRIDA_ERROR_INVALID_ARGUMENT, message->str);
+  *error = g_error_new_literal (domain, code, message->str);
 
   g_free (raw_message);
   g_string_free (message, TRUE);
@@ -1210,13 +1214,95 @@ fdn_error_from_value (napi_env env,
   return TRUE;
 }
 
+static void
+fdn_error_code_from_value (napi_env env,
+                           napi_value value,
+                           GQuark * domain,
+                           gint * code)
+{
+  napi_value js_code;
+  napi_valuetype type;
+  gchar * nick;
+
+  *domain = FRIDA_ERROR;
+  *code = FRIDA_ERROR_INVALID_ARGUMENT;
+
+  if (napi_get_named_property (env, value, "code", &js_code) != napi_ok ||
+      napi_typeof (env, js_code, &type) != napi_ok ||
+      type != napi_string ||
+      !fdn_utf8_from_value (env, js_code, &nick))
+  {
+    napi_value exception;
+
+    napi_get_and_clear_last_exception (env, &exception);
+    return;
+  }
+
+  fdn_error_code_from_nick (nick, domain, code);
+
+  g_free (nick);
+}
+
 static napi_value
 fdn_error_to_value (napi_env env,
                     GError * error)
 {
   napi_value result;
-  napi_create_error (env, NULL, fdn_utf8_to_value (env, error->message), &result);
+  napi_value code = NULL;
+  const gchar * nick;
+
+  nick = fdn_error_code_to_nick (error);
+  if (nick != NULL)
+    code = fdn_utf8_to_value (env, nick);
+
+  napi_create_error (env, code, fdn_utf8_to_value (env, error->message), &result);
+
   return result;
+}
+
+static const gchar *
+fdn_error_code_to_nick (const GError * error)
+{
+  guint i;
+
+  if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+    return FDN_CANCELLED_ERROR_NICK;
+
+  if (error->domain != FRIDA_ERROR)
+    return NULL;
+
+  for (i = 0; i != G_N_ELEMENTS (fdn_frida_error_nicks); i++)
+  {
+    if (fdn_frida_error_nicks[i].code == error->code)
+      return fdn_frida_error_nicks[i].nick;
+  }
+
+  return NULL;
+}
+
+static void
+fdn_error_code_from_nick (const gchar * nick,
+                          GQuark * domain,
+                          gint * code)
+{
+  guint i;
+
+  if (strcmp (nick, FDN_CANCELLED_ERROR_NICK) == 0)
+  {
+    *domain = G_IO_ERROR;
+    *code = G_IO_ERROR_CANCELLED;
+    return;
+  }
+
+  for (i = 0; i != G_N_ELEMENTS (fdn_frida_error_nicks); i++)
+  {
+    if (strcmp (nick, fdn_frida_error_nicks[i].nick) == 0)
+    {
+      *domain = FRIDA_ERROR;
+      *code = fdn_frida_error_nicks[i].code;
+      return;
+    }
+  }
 }
 
 static gboolean

@@ -42,6 +42,9 @@ static gboolean fdn_gvalue_from_value (napi_env env, GType type, napi_value js_v
 static napi_value fdn_gvalue_to_value (napi_env env, GValue * value);
 static gboolean fdn_error_from_value (napi_env env, napi_value value, GError ** error);
 static napi_value fdn_error_to_value (napi_env env, GError * error);
+static const gchar * fdn_error_code_to_nick (const GError * error);
+static void fdn_error_code_from_value (napi_env env, napi_value value, GQuark * domain, gint * code);
+static void fdn_error_code_from_nick (const gchar * nick, GQuark * domain, gint * code);
 static gboolean fdn_file_from_value (napi_env env, napi_value value, GFile ** file);
 static napi_value fdn_file_to_value (napi_env env, GFile * file);
 static gboolean fdn_tls_certificate_from_value (napi_env env, napi_value value, GTlsCertificate ** certificate);
