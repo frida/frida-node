@@ -52,6 +52,8 @@ def generate_ts(model: Model) -> str:
             type_imports.append(f"Abstract{t.js_name} as _Abstract{t.js_name}")
     for name in model.customizations.custom_types.keys():
         type_imports.append(f"{name} as _{name}")
+    type_imports.append("ErrorCode as _ErrorCode")
+    type_imports.append("FridaError as _FridaError")
 
     lines = [
         'import bindings from "bindings";',
@@ -75,7 +77,11 @@ const binding: FridaBinding = bindings({
         ["module_root", "build", "bindings"],
         [process.cwd(), "bindings"],
     ]
-});"""
+});
+
+function makeError(code: _ErrorCode, message: string): _FridaError {
+    return Object.assign(new Error(message), { code });
+}"""
     )
 
     for name, cust in model.customizations.custom_types.items():
@@ -288,6 +294,8 @@ const binding: FridaBinding = bindings({
             ]
     for name in model.customizations.custom_types.keys():
         type_exports.append(f"export type {name} = _{name};")
+    type_exports.append("export type ErrorCode = _ErrorCode;")
+    type_exports.append("export type FridaError = _FridaError;")
 
     lines += [
         "",
@@ -509,8 +517,19 @@ def generate_napi_dts(model: Model) -> str:
             code += "\n}"
         lines.append(code)
 
+    lines += [
+        "",
+        "export type ErrorCode =",
+        *[f'    | "{nick}"' for nick in error_code_nicks(model.error_domain)[:-1]],
+        f'    | "{error_code_nicks(model.error_domain)[-1]}";',
+    ]
+
     lines.append(
         """
+export interface FridaError extends Error {
+    code: ErrorCode;
+}
+
 export class Signal<H extends SignalHandler> {
     connect(handler: H): void;
     disconnect(handler: H): void;
@@ -539,6 +558,7 @@ def generate_napi_bindings(model: Model) -> str:
     code += generate_tsfn_declarations(object_types)
     code += generate_init_function(object_types, enumerations)
     code += generate_commit_constructors_function(object_types)
+    code += generate_error_nicks_table(model.error_domain)
 
     for otype in object_types:
         if otype.is_frida_options:
@@ -923,6 +943,28 @@ fdn_commit_constructors (napi_env env,
   napi_get_undefined (env, &result);
   return result;
 }}
+"""
+
+
+CANCELLED_ERROR_NICK = "cancelled"
+
+
+def error_code_nicks(error_domain: Enumeration) -> List[str]:
+    return [member.nick for member in error_domain.members] + [CANCELLED_ERROR_NICK]
+
+
+def generate_error_nicks_table(error_domain: Enumeration) -> str:
+    entries = ",\n".join(
+        [f'  {{ {member.c_identifier}, "{member.nick}" }}' for member in error_domain.members]
+    )
+
+    return f"""
+#define FDN_CANCELLED_ERROR_NICK "{CANCELLED_ERROR_NICK}"
+
+static const FdnErrorNick fdn_frida_error_nicks[] =
+{{
+{entries}
+}};
 """
 
 

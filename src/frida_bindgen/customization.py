@@ -496,9 +496,9 @@ async getProcess(name: string, options: ProcessMatchOptions = {}, cancellable?: 
     if (matching.length === 1) {
         return matching[0];
     } else if (matching.length > 1) {
-        throw new Error("Ambiguous name; it matches: " + matching.map(process => `${process.name} (pid: ${process.pid})`).join(", "));
+        throw makeError("process-not-found", "Ambiguous name; it matches: " + matching.map(process => `${process.name} (pid: ${process.pid})`).join(", "));
     } else {
-        throw new Error("Process not found");
+        throw makeError("process-not-found", "Process not found");
     }
 }
 """,

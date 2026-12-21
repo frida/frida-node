@@ -56,3 +56,8 @@ typedef struct {
 } FdnKeepAliveContext;
 
 typedef gboolean (* FdnIsDestroyedFunc) (GObject * handle);
+
+typedef struct {
+  gint code;
+  const gchar * nick;
+} FdnErrorNick;

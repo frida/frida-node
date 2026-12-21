@@ -77,7 +77,7 @@ async function getMatchingDevice(predicate: DevicePredicate, options: GetDeviceO
 
     const { timeout = 0 } = options;
     if (timeout === 0) {
-        throw new Error("Device not found");
+        throw makeError("invalid-argument", "Device not found");
     }
 
     const getDeviceEventually = new Promise((resolve: (device: Device) => void, reject: (error: Error) => void) => {
@@ -120,11 +120,11 @@ async function getMatchingDevice(predicate: DevicePredicate, options: GetDeviceO
         }
 
         function onTimeout(): void {
-            onError(new Error("Timed out while waiting for device to appear"));
+            onError(makeError("timed-out", "Timed out while waiting for device to appear"));
         }
 
         function onCancel(): void {
-            onError(new Error("Operation was cancelled"));
+            onError(makeError("cancelled", "Operation was cancelled"));
         }
 
         function stopMonitoring(): void {
